@@ -1,0 +1,15 @@
+name: Proponer una tarea
+description: Define un incremento pequeño y verificable
+body:
+  - type: textarea
+    id: objective
+    attributes:
+      label: Objetivo
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Criterios de aceptación
+    validations:
+      required: true

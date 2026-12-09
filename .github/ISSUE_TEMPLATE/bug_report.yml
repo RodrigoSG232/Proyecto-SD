@@ -1,0 +1,22 @@
+name: Reportar un error
+description: Describe un comportamiento reproducible
+labels: [bug]
+body:
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Pasos para reproducir
+      description: Incluye el servicio y los comandos usados, sin credenciales.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Resultado esperado y resultado observado
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Entorno y logs
+      description: Sistema operativo, versiones y logs sin datos personales ni tokens.
