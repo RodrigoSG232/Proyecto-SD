@@ -1,0 +1,193 @@
+{
+  "info": {
+    "name": "Chaski Food · Precios y Sincronización",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Probar sobre base demo. Para una acción nueva: actualizar version_esperada desde el producto y borrar idempotency_key para generar otra. Para un REINTENTO: conservar cuerpo y clave. No contiene tokens Shopify ni credenciales."
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://localhost:8000"
+    },
+    {
+      "key": "id_producto",
+      "value": "1"
+    },
+    {
+      "key": "version_esperada",
+      "value": "1"
+    },
+    {
+      "key": "id_operacion",
+      "value": "1"
+    },
+    {
+      "key": "idempotency_key",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "01 · Liveness",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{base_url}}/health"
+      }
+    },
+    {
+      "name": "02 · Readiness PostgreSQL + gRPC",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{base_url}}/ready"
+      }
+    },
+    {
+      "name": "03 · Productos (captura ID y versión para la primera prueba)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{base_url}}/api/v1/productos"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Catálogo disponible', () => pm.response.to.have.status(200));",
+              "const rows = pm.response.json();",
+              "if (rows.length) { pm.collectionVariables.set('id_producto', rows[0].id_producto); pm.collectionVariables.set('version_esperada', rows[0].version_precio); }"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "04 · Detalle de producto",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{base_url}}/api/v1/productos/{{id_producto}}"
+      }
+    },
+    {
+      "name": "05 · Cambiar precio (repetir SIN cambiar cuerpo ni clave para probar idempotencia)",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Idempotency-Key",
+            "value": "{{idempotency_key}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base_url}}/api/v1/productos/{{id_producto}}/precio",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"precio_nuevo\": \"29.90\",\n  \"version_esperada\": \"{{version_esperada}}\",\n  \"motivo\": \"Prueba del equipo\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!pm.collectionVariables.get('idempotency_key')) pm.collectionVariables.set('idempotency_key', pm.variables.replaceIn('{{$guid}}'));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Cambio aceptado localmente', () => pm.response.to.have.status(202));",
+              "if (pm.response.code === 202) pm.collectionVariables.set('id_operacion', pm.response.json().operacion.id_operacion);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "06 · Historial del producto",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{base_url}}/api/v1/productos/{{id_producto}}/historial"
+      }
+    },
+    {
+      "name": "07 · Operaciones",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{base_url}}/api/v1/operaciones"
+      }
+    },
+    {
+      "name": "08 · Estado de la operación",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{base_url}}/api/v1/operaciones/{{id_operacion}}"
+      }
+    },
+    {
+      "name": "09 · Intentos",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{base_url}}/api/v1/operaciones/{{id_operacion}}/intentos"
+      }
+    },
+    {
+      "name": "10 · Reconciliar solo si está INCIERTO",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "{{base_url}}/api/v1/operaciones/{{id_operacion}}/reconciliar"
+      }
+    },
+    {
+      "name": "11 · Preparar timeout después de aplicar (SOLO SIMULADOR)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base_url}}/api/v1/demo/fallo",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"modo\": \"timeout_after\",\n  \"demora_segundos\": 6,\n  \"veces\": 1\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "12 · Catálogo externo simulado",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{base_url}}/api/v1/demo/storefront"
+      }
+    }
+  ]
+}

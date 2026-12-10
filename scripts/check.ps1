@@ -8,12 +8,12 @@ if ($LASTEXITCODE -ne 0) { throw 'Falló lint' }
 uv run --frozen ruff format --check .
 if ($LASTEXITCODE -ne 0) { throw 'Falló formato' }
 if ($Integration) {
-    if (-not $env:TEST_DATABASE_URL) { throw 'Configura TEST_DATABASE_URL de una base de pruebas' }
+    if (-not $env:TEST_DATABASE_URL) { throw 'Define TEST_DATABASE_URL de una base de pruebas' }
     uv run --frozen pytest -q
 } else { uv run --frozen pytest -q -m 'not integration' }
-if ($LASTEXITCODE -ne 0) { throw 'Fallaron las pruebas' }
+if ($LASTEXITCODE -ne 0) { throw 'Fallaron pruebas' }
 Push-Location frontend
 try {
     npm run build
-    if ($LASTEXITCODE -ne 0) { throw 'Falló build frontend' }
+    if ($LASTEXITCODE -ne 0) { throw 'Falló frontend' }
 } finally { Pop-Location }
