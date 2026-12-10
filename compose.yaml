@@ -2,10 +2,11 @@ name: chaski-food
 x-backend: &backend
   build: .
   env_file: .env
-  environment: &backend-env
+  environment:
     DATABASE_URL: postgresql://${POSTGRES_USER:-chaski}:${POSTGRES_PASSWORD:?Configura .env}@postgres:5432/${POSTGRES_DB:-chaski_food}
-    GRPC_TARGET: orders:50051
+    GRPC_TARGET: sync:50051
     GRPC_BIND: 0.0.0.0:50051
+    SIMULATOR_URL: http://simulator:9000
   init: true
 
 services:
@@ -18,38 +19,48 @@ services:
     ports:
       - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
     volumes:
-      - postgres_data:/var/lib/postgresql
+      - precios_data:/var/lib/postgresql
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      test: [CMD-SHELL, "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
       interval: 5s
       timeout: 3s
       retries: 15
-  migrate:
+  init-db:
     <<: *backend
-    command: ["python", "-m", "services.orders.migrate"]
+    command: [python, scripts/manage_db.py, init]
     depends_on:
       postgres:
         condition: service_healthy
-  orders:
+  simulator:
     <<: *backend
-    command: ["python", "-m", "services.orders.server"]
-    depends_on:
-      migrate:
-        condition: service_completed_successfully
+    command: [python, scripts/run.py, simulator, --host, 0.0.0.0]
+    ports:
+      - "127.0.0.1:9000:9000"
     healthcheck:
-      test: ["CMD", "python", "-c", "import grpc; from shared.generated import orders_pb2 as p, orders_pb2_grpc as r; c=grpc.insecure_channel('localhost:50051'); assert r.OrderServiceStub(c).Health(p.Empty(),timeout=2).ready"]
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://localhost:9000/health',timeout=2)"]
       interval: 5s
       timeout: 3s
       retries: 10
-  gateway:
+  sync:
+    <<: *backend
+    command: [python, scripts/run.py, sync]
+    depends_on:
+      init-db:
+        condition: service_completed_successfully
+    healthcheck:
+      test: [CMD, python, -c, "import grpc; from shared.generated import precios_pb2 as p, precios_pb2_grpc as r; c=grpc.insecure_channel('localhost:50051'); assert r.SincronizacionPreciosStub(c).Health(p.Vacio(),timeout=2).ready"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+  precios:
     <<: *backend
     ports:
       - "127.0.0.1:8000:8000"
     depends_on:
-      orders:
+      sync:
         condition: service_healthy
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/ready',timeout=3)"]
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://localhost:8000/ready',timeout=3)"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -60,8 +71,7 @@ services:
     ports:
       - "127.0.0.1:5173:5173"
     depends_on:
-      gateway:
+      precios:
         condition: service_healthy
-
 volumes:
-  postgres_data:
+  precios_data:

@@ -1,29 +1,33 @@
-# Colaborar en Chaski Food
+# Trabajo colaborativo
 
-1. Crea o toma un issue con criterios de aceptación y asigna responsable.
-2. Actualiza la rama base: `git switch main` y `git pull --ff-only`.
-3. Crea una rama: `git switch -c feat/123-descripcion`.
-4. Implementa un incremento pequeño. Coordina los cambios en `proto/` antes de modificar consumidores.
-5. Ejecuta `scripts/check.ps1`; para cambios de persistencia o gRPC, ejecuta también integración.
-6. Versiona código, contratos, migraciones y lockfiles. Revisa `git diff --cached` antes del commit.
-7. Abre un PR, vincula el issue y pide al menos una revisión de otro integrante.
-8. Fusiona con squash cuando CI pase y se resuelvan los comentarios.
+Cada integrante crea un issue con criterios de aceptación, trabaja en una rama y abre un
+pull request hacia `main`. Revisar entre compañeros antes de fusionar y mantener CI verde.
 
-Si el equipo conserva `master`, sustituye `main` en estos comandos. No subas `.env`, `.venv`, `node_modules`, stubs generados ni contraseñas. `.env.example` debe contener solo valores de desarrollo y marcadores de posición.
+```powershell
+git switch main
+git pull --ff-only
+git switch -c feat/descripcion
+```
 
-Convención de commits: `feat:`, `fix:`, `docs:`, `test:`, `refactor:` o `chore:` seguidos de un resumen concreto.
+Rodrigo: REST y arquitectura. Angel: gRPC y worker. Dante: Shopify y simulador. Max:
+React. Cristian: PostgreSQL y pruebas de integración. Cada integrante prueba su propio
+componente; Cristian coordina las pruebas del conjunto, no asume todas las pruebas.
 
-Para migraciones: añade `002_descripcion.sql`, `003_...`; no edites una migración ya aplicada. El ejecutor verifica checksum y realiza todos los cambios pendientes en una transacción. Respalda los datos antes de cambios destructivos; no existe rollback automático.
+Contratos y esquema se revisan juntos antes de modificar consumidores. Los números
+protobuf no se reutilizan. IDs BIGINT van como cadenas JSON; dinero va como cadena decimal.
+Un cambio de estado o política de reintentos debe reflejarse en API, UI y pruebas.
 
-Para protobuf: conserva números de campos publicados, reserva números eliminados y usa una nueva versión de paquete para cambios incompatibles. Los consumidores se compilan contra el mismo contrato en CI.
+No versionar `.env`, tokens, contraseñas ni dumps con datos reales. `.env.example` contiene
+solo ejemplos. Revisar `git diff --cached` antes de cada commit. No ejecutar mutaciones
+Shopify reales desde CI ni probar todos sobre el mismo producto sin coordinación.
 
-Distribución inicial sugerida por áreas, con revisión cruzada:
+La base existente de cuatro tablas es la referencia. No ejecutar scripts DROP ni migrar
+desde el prototipo de pedidos. Para cambios futuros de esquema, añadir migraciones
+revisadas, respaldar datos y acordar compatibilidad entre los dos servicios.
 
-| Área | Trabajo |
-| --- | --- |
-| Frontend | Experiencia React, accesibilidad y manejo de errores |
-| API y Shopify | Validación HTTP, catálogo y autenticación futura |
-| Pedidos y datos | Contrato gRPC, transacciones y migraciones |
-| Integración | CI, escenarios de fallo, observabilidad y documentación |
+Checks locales: `scripts/check.ps1`; con cambios de datos/worker, también `-Integration`
+usando una base dedicada. Adjuntar evidencia de duplicados, versiones y fallos cuando aplique.
 
-La asignación de personas y permisos se acuerda en GitHub; este proyecto no presupone integrantes.
+El propietario invita usuarios reales y protege main con PR, una aprobación y checks
+backend/frontend/containers después de su primera ejecución. No usar force push.
+No se añade una licencia sin acuerdo del equipo.

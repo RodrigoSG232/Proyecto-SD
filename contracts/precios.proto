@@ -1,0 +1,32 @@
+syntax = "proto3";
+package chaski.precios.v1;
+
+service SincronizacionPrecios {
+  rpc Health(Vacio) returns (Salud);
+  // La operación ya se guardó en PostgreSQL. Notificar no implica envío completado.
+  rpc SolicitarSincronizacion(SolicitudOperacion) returns (Operacion);
+  rpc ConsultarSincronizacion(SolicitudOperacion) returns (Operacion);
+  rpc ReconciliarOperacion(SolicitudOperacion) returns (Operacion);
+}
+message Vacio {}
+message Salud { bool ready = 1; }
+message SolicitudOperacion { int64 id_operacion = 1; }
+enum Estado {
+  ESTADO_NO_ESPECIFICADO = 0;
+  PENDIENTE = 1;
+  ENVIANDO = 2;
+  SINCRONIZADO = 3;
+  REINTENTO = 4;
+  INCIERTO = 5;
+  ERROR = 6;
+  OBSOLETO = 7;
+}
+message Operacion {
+  int64 id_operacion = 1;
+  int64 id_producto = 2;
+  int64 version = 3;
+  string precio_objetivo = 4; // Decimal con dos cifras, nunca float.
+  Estado estado = 5;
+  int32 cantidad_intentos = 6;
+  optional string ultimo_error = 7;
+}
